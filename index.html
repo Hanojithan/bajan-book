@@ -45,13 +45,14 @@ input[type=file]{display:none}
 <main>
   <div class="toolbar">
     <input id="search" type="search" placeholder="பாடல் பெயரைத் தேடுக… / Search songs">
+    <button id="refreshBtn" type="button">பாடல்களைப் புதுப்பிக்க ↻</button>
   </div>
-  <div id="syncStatus" class="hint" role="status" aria-live="polite">GitHub-இலிருந்து பாடல்கள் ஏற்றப்படுகின்றன…</div>
-  <p class="hint">ஒவ்வொரு தெய்வப் பிரிவிலும் பல .txt பாடல் கோப்புகளைச் சேர்க்கலாம். கோப்புறைகளைத் தேர்ந்தெடுக்கும்போது, அவற்றின் பெயர்கள் கீழே உள்ள பிரிவுகளுடன் பொருந்தினால் பாடல்கள் தானாக வகைப்படுத்தப்படும். பாடல்கள் இந்த உலாவியில் மட்டுமே சேமிக்கப்படும்.</p>
+  <p class="hint" id="syncStatus" role="status" aria-live="polite">GitHub-இலிருந்து பாடல்கள் ஏற்றப்படுகின்றன…</p>
   <section class="categories" id="categories" aria-label="பாடல் வகைகள்"></section>
   <section class="section">
     <div class="section-head">
       <div><h2 id="categoryTitle">ஐயப்பன்</h2><div class="hint" id="songCount">0 பாடல்கள்</div></div>
+
     </div>
     <div id="songList" class="song-list"></div>
     <article id="reader" class="reader">
@@ -66,77 +67,127 @@ input[type=file]{display:none}
 </main>
 <footer>பக்தியுடன் · பஜனைப் பாடல் தொகுப்பு</footer>
 <script>
-const categories = ["ஐயப்பன்","அம்மன்","சிவன்","குரு","பிள்ளையார்","முருகன்","விஷ்ணு","ஆஞ்சநேயர்"];
-const icons = ["ஓம்","🪔","🔱","🙏","🐘","வேல்","🪷","🚩"];
+"use strict";
 const REPO = "Hanojithan/bajan-book";
 const BRANCH = "main";
-const CACHE_KEY = "manikanda_bajan_github_cache_v1";
+const SONGS_DIR = "songs/";
 const CACHE_TTL = 5 * 60 * 1000;
-let selected = categories[0], songs = [];
+const knownCategories = ["ஐயப்பன்","அம்மன்","சிவன்","குரு","பிள்ளையார்","முருகன்","விஷ்ணு","ஆஞ்சநேயர்"];
+const iconByCategory = {"ஐயப்பன்":"ஓம்","அம்மன்":"🪔","சிவன்":"🔱","குரு":"🙏","பிள்ளையார்":"🐘","முருகன்":"வேல்","விஷ்ணு":"🪷","ஆஞ்சநேயர்":"🚩"};
+let categories = [...knownCategories], selected = "ஐயப்பன்", songs = [];
 const $ = id => document.getElementById(id);
-
+const status = message => { $("syncStatus").textContent = message; };
+const cleanName = name => name.replace(/\.txt$/i,"").replace(/[_-]+/g," ").trim() || "பெயரிடப்படாத பாடல்";
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function cleanName(name){return name.replace(/\.txt$/i,"").replace(/[_-]+/g," ").trim()||"பெயரிடப்படாத பாடல்";}
+
+/* IndexedDB cache: avoids localStorage quota limits for a large song collection. */
+function openCacheDB(){
+  return new Promise((resolve,reject)=>{
+    if(!("indexedDB" in window)){reject(new Error("IndexedDB unavailable"));return;}
+    const req=indexedDB.open("bajan-book-github-cache",1);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("cache"))db.createObjectStore("cache");};
+    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+  });
+}
+async function cacheGet(key){
+  const db=await openCacheDB();
+  return new Promise((resolve,reject)=>{const tx=db.transaction("cache","readonly");const req=tx.objectStore("cache").get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});
+}
+async function cachePut(key,value){
+  const db=await openCacheDB();
+  return new Promise((resolve,reject)=>{const tx=db.transaction("cache","readwrite");tx.objectStore("cache").put(value,key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});
+}
+function rawUrl(path){return "https://raw.githubusercontent.com/"+REPO+"/"+BRANCH+"/"+path.split("/").map(encodeURIComponent).join("/");}
+async function fetchTree(){
+  const url="https://api.github.com/repos/"+REPO+"/git/trees/"+BRANCH+"?recursive=1";
+  const response=await fetch(url,{headers:{"Accept":"application/vnd.github+json"},cache:"no-store"});
+  if(!response.ok) throw new Error("GitHub file list request failed ("+response.status+").");
+  const tree=await response.json();
+  if(tree.truncated) throw new Error("GitHub returned an incomplete file list.");
+  return tree.tree.filter(item=>item.type==="blob" && item.path.startsWith(SONGS_DIR) && /\.txt$/i.test(item.path));
+}
+async function downloadSongs(files){
+  const result=await Promise.all(files.map(async file=>{
+    const response=await fetch(rawUrl(file.path),{cache:"no-store"});
+    if(!response.ok) throw new Error("Could not load "+file.path+" ("+response.status+").");
+    const content=await response.text();
+    const relative=file.path.slice(SONGS_DIR.length);
+    const slash=relative.indexOf("/");
+    if(slash<0) return null;
+    const category=relative.slice(0,slash);
+    const fileName=relative.slice(slash+1);
+    if(!fileName || fileName.includes("/")) return null;
+    return {id:file.path,category,name:cleanName(fileName),content};
+  }));
+  return result.filter(Boolean);
+}
 function renderCategories(){
-  $("categories").innerHTML = categories.map((c,i)=>`<button class="category ${c===selected?"active":""}" data-category="${c}"><span class="name">${icons[i]}　${c}</span><small>${songs.filter(s=>s.category===c).length} பாடல்கள்</small></button>`).join("");
-  document.querySelectorAll(".category").forEach(b=>b.addEventListener("click",()=>{selected=b.dataset.category;render()}));
+  $("categories").innerHTML=categories.map(c=>{
+    const count=songs.filter(s=>s.category===c).length;
+    return `<button class="category ${c===selected?"active":""}" data-category="${escapeHtml(c)}"><span class="name">${iconByCategory[c]||"🎵"}　${escapeHtml(c)}</span><small>${count} பாடல்கள்</small></button>`;
+  }).join("");
+  document.querySelectorAll(".category").forEach(b=>b.addEventListener("click",()=>{selected=b.dataset.category;render();}));
 }
 function render(){
-  renderCategories(); $("categoryTitle").textContent=selected;
+  renderCategories();
+  $("categoryTitle").textContent=selected;
   const q=$("search").value.trim().toLocaleLowerCase();
-  const items=songs.filter(s=>s.category===selected && s.name.toLocaleLowerCase().includes(q));
+  const items=songs.filter(s=>s.category===selected && s.name.toLocaleLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,"ta"));
   $("songCount").textContent=`${items.length} பாடல்கள்`;
   $("songList").innerHTML=items.length?items.map(s=>`<button class="song" data-id="${escapeHtml(s.id)}"><span>♫　${escapeHtml(s.name)}</span><span class="arrow">திறக்க →</span></button>`).join(""):`<div class="empty">இந்தப் பிரிவில் பாடல்கள் எதுவும் இல்லை.</div>`;
   document.querySelectorAll(".song").forEach(b=>b.addEventListener("click",()=>openSong(b.dataset.id)));
 }
 function openSong(id){
-  const s=songs.find(x=>x.id===id); if(!s)return;
-  $("songTitle").textContent=s.name; $("lyrics").textContent=s.content;
-  $("reader").classList.add("open"); $("reader").scrollIntoView({behavior:"smooth",block:"start"});
+  const song=songs.find(x=>x.id===id);if(!song)return;
+  $("songTitle").textContent=song.name;$("lyrics").textContent=song.content;
+  $("reader").classList.add("open");$("reader").scrollIntoView({behavior:"smooth",block:"start"});
 }
-async function fetchGitHubSongs(){
-  const cached=(()=>{try{return JSON.parse(localStorage.getItem(CACHE_KEY)||"null")}catch{return null}})();
-  if(cached && Array.isArray(cached.songs) && Date.now()-cached.savedAt<CACHE_TTL){
-    songs=cached.songs; $("syncStatus").textContent=`${songs.length} பாடல்கள் · GitHub-இலிருந்து சமீபத்தில் ஒத்திசைக்கப்பட்டது`;
-    render(); return;
-  }
-  $("syncStatus").textContent="GitHub-இலிருந்து பாடல்கள் ஏற்றப்படுகின்றன…";
+async function loadCached(){
   try{
-    const treeUrl=`https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`;
-    const treeResponse=await fetch(treeUrl,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
-    if(!treeResponse.ok) throw new Error(`GitHub பட்டியலைப் பெற முடியவில்லை (${treeResponse.status})`);
-    const tree=await treeResponse.json();
-    if(tree.truncated) throw new Error("GitHub கோப்பு பட்டியல் முழுமையாக கிடைக்கவில்லை");
-    const files=(tree.tree||[]).filter(item=>item.type==="blob" && item.path.toLowerCase().startsWith("songs/") && item.path.toLowerCase().endsWith(".txt"));
-    const loaded=await Promise.all(files.map(async file=>{
-      const parts=file.path.split("/");
-      if(parts.length<3)return null;
-      const category=parts[1];
-      if(!categories.includes(category))return null;
-      const rawUrl=`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${file.path.split("/").map(encodeURIComponent).join("/")}`;
-      const response=await fetch(rawUrl);
-      if(!response.ok) throw new Error(`பாடலைப் பெற முடியவில்லை: ${file.path}`);
-      const content=await response.text();
-      const filename=parts[parts.length-1];
-      return {id:file.path,category,name:cleanName(filename),content};
-    }));
-    songs=loaded.filter(Boolean).sort((a,b)=>a.category.localeCompare(b.category,"ta")||a.name.localeCompare(b.name,"ta"));
-    try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),songs}))}catch(e){console.warn("Song cache could not be saved",e)}
-    $("syncStatus").textContent=`${songs.length} பாடல்கள் · GitHub-உடன் ஒத்திசைக்கப்பட்டது (5 நிமிட cache)`;
-    render();
-  }catch(error){
-    if(cached && Array.isArray(cached.songs)){
-      songs=cached.songs; $("syncStatus").textContent=`இணைப்பு சிக்கல். சேமித்த ${songs.length} பாடல்கள் காட்டப்படுகின்றன.`;
+    const cached=await cacheGet("song-data");
+    if(cached && Array.isArray(cached.songs) && cached.songs.length){
+      songs=cached.songs;
+      categories=[...new Set([...knownCategories,...songs.map(s=>s.category)])];
+      if(!categories.includes(selected))selected=categories[0];
       render();
-    }else{
-      songs=[]; $("syncStatus").textContent="பாடல்களை ஏற்ற முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் திறக்கவும்.";
-      render(); console.error(error);
+      return cached;
     }
-  }
+  }catch(error){console.warn("Local song cache unavailable:",error);}
+  return null;
+}
+async function syncSongs(force=false){
+  const button=$("refreshBtn");button.disabled=true;
+  try{
+    if(!force){
+      const cached=await cacheGet("song-data").catch(()=>null);
+      if(cached && Date.now()-cached.savedAt<CACHE_TTL && Array.isArray(cached.songs)){
+        songs=cached.songs;categories=[...new Set([...knownCategories,...songs.map(s=>s.category)])];render();
+        status(`GitHub பாடல்கள் ஏற்கனவே புதுப்பிக்கப்பட்டுள்ளன · ${songs.length} பாடல்கள்`);
+        return;
+      }
+    }
+    status("GitHub repository-இலிருந்து பாடல்கள் புதுப்பிக்கப்படுகின்றன…");
+    const files=await fetchTree();
+    const latest=await downloadSongs(files);
+    if(!latest.length) throw new Error("songs/ கோப்புறையில் .txt பாடல்கள் எதுவும் கிடைக்கவில்லை.");
+    songs=latest;
+    categories=[...new Set([...knownCategories,...songs.map(s=>s.category)])];
+    if(!categories.includes(selected))selected=categories[0];
+    render();
+    await cachePut("song-data",{savedAt:Date.now(),songs}).catch(error=>console.warn("Could not save song cache:",error));
+    status(`GitHub-இலிருந்து வெற்றிகரமாகப் புதுப்பிக்கப்பட்டது · ${songs.length} பாடல்கள் · 5 நிமிடங்களுக்கு cache செய்யப்படும்`);
+  }catch(error){
+    console.error(error);
+    if(!songs.length) await loadCached();
+    status(songs.length
+      ? `GitHub sync இப்போது தோல்வியடைந்தது. சேமித்த ${songs.length} பாடல்கள் காட்டப்படுகின்றன. (${error.message})`
+      : `பாடல்களை ஏற்ற முடியவில்லை: ${error.message} GitHub repository public ஆக உள்ளதா, branch main தானா என்பதைச் சரிபார்க்கவும்.`);
+  }finally{button.disabled=false;}
 }
 $("closeReader").addEventListener("click",()=>$("reader").classList.remove("open"));
 $("search").addEventListener("input",render);
-fetchGitHubSongs();
+$("refreshBtn").addEventListener("click",()=>syncSongs(true));
+(async()=>{await loadCached();await syncSongs(false);})();
 </script>
 </body>
 </html>
