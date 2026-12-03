@@ -12,14 +12,20 @@ header{padding:28px 16px 22px;text-align:center;border-bottom:1px solid #314457;
 .logo{width:min(240px,58vw);aspect-ratio:1;object-fit:contain;border-radius:50%;filter:drop-shadow(0 12px 28px #000b)}
 h1{font-size:clamp(22px,4vw,34px);margin:14px 0 4px;letter-spacing:.02em}header p{margin:0;color:var(--muted)}
 main{width:min(1120px,94vw);margin:26px auto 60px}
+.main-tabs{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px;padding:10px;background:#0d1825cc;border:1px solid var(--line);border-radius:15px}
+.main-tab{flex:1 1 150px;min-width:0;padding:12px 14px;font-weight:650}
+.main-tab.active{background:linear-gradient(180deg,#526b83,#263d53);border-color:var(--gold);box-shadow:0 0 0 1px #c5a66a55}
+.page-panel{display:none}.page-panel.active{display:block}
+.info-page{min-height:250px;margin-top:0}
+.info-page p{color:var(--muted);line-height:1.9}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
 input[type=search]{flex:1;min-width:220px;background:#0e1a28;border:1px solid var(--line);border-radius:12px;padding:13px 15px;color:white;font-size:16px}
 button,.file-label{border:1px solid #536b83;background:linear-gradient(180deg,#263b50,#17283a);color:#f3f7fb;border-radius:11px;padding:11px 14px;font:inherit;cursor:pointer}
 button:hover,.file-label:hover{border-color:#b7cce0;background:#2a4259}
-.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px}
-.category{background:linear-gradient(145deg,#1a2a3b,#101c2a);border:1px solid var(--line);border-radius:15px;padding:17px;text-align:left;min-height:112px}
+.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px}
+.category{background:linear-gradient(145deg,#1a2a3b,#101c2a);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left;min-height:72px}
 .category.active{outline:2px solid var(--accent);background:#21364b}
-.category .name{display:block;font-size:21px;font-weight:700}.category small{display:block;color:var(--muted);margin-top:7px}
+.category .name{display:block;font-size:15px;font-weight:700}.category small{display:block;color:var(--muted);margin-top:6px;font-size:11px}
 .section{margin-top:26px;background:#0d1825cc;border:1px solid var(--line);border-radius:17px;padding:20px}
 .section-head{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 h2{margin:0 0 12px;font-size:23px}.hint{color:var(--muted);font-size:14px;line-height:1.7}
@@ -39,7 +45,7 @@ button,input{touch-action:manipulation}
 button{min-height:44px}
 input[type=search]{min-height:46px;width:100%;min-width:0}
 .logo{height:auto}
-.categories{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.categories{grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr))}
 .song{min-width:0}
 .song span{min-width:0}
 .reader{min-width:0;overflow-wrap:anywhere}
@@ -47,12 +53,15 @@ input[type=search]{min-height:46px;width:100%;min-width:0}
 @media(max-width:700px){
   header{padding:22px 14px 18px}
   main{width:min(100% - 24px,1120px);margin:18px auto 36px}
+  .main-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px}
+  .main-tab{font-size:14px;padding:11px 8px}
+  .main-tab:first-child{grid-column:1/-1}
   .toolbar{display:grid;grid-template-columns:1fr;gap:9px}
   .toolbar button{width:100%}
-  .categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-  .category{min-height:88px;padding:13px 11px}
-  .category .name{font-size:clamp(16px,4.4vw,20px)}
-  .category small{font-size:12px}
+  .categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .category{min-height:62px;padding:9px 8px}
+  .category .name{font-size:clamp(12px,3.3vw,14px)}
+  .category small{font-size:10px;margin-top:5px}
   .section{margin-top:18px;padding:14px;border-radius:14px}
   .section-head{align-items:flex-start}
   .reader{padding:14px}
@@ -79,6 +88,24 @@ input[type=search]{min-height:46px;width:100%;min-width:0}
   <p>மணிகண்ட மகரஜோதி தீர்த்த யாத்திரை குழு · கல்லடி, மட்டக்களப்பு</p>
 </header>
 <main>
+  <nav class="main-tabs" aria-label="Main sections" role="tablist">
+    <button class="main-tab active" type="button" role="tab" aria-selected="true" data-page="history">ஐயப்பன் வரலாறு</button>
+    <button class="main-tab" type="button" role="tab" aria-selected="false" data-page="vratham">விரத நியதிகள்</button>
+    <button class="main-tab" type="button" role="tab" aria-selected="false" data-page="sharanam">ஸ்லோகங்கள்</button>
+    <button class="main-tab" type="button" role="tab" aria-selected="false" data-page="songs">பஜனை பாடல்கள்</button>
+    <button class="main-tab" type="button" role="tab" aria-selected="false" data-page="poojai">பூசை விபரங்கள்</button>
+    <button class="main-tab" type="button" role="tab" aria-selected="false" data-page="other">ஏனையவை</button>
+  </nav>
+  <section class="page-panel active" id="page-history" role="tabpanel"> 
+    <h2>ஐயப்பன் வரலாறு</h2><p>இந்தப் பகுதியில் ஐயப்பன் வரலாறு தொடர்பான தகவல்களைச் சேர்க்கலாம்.</p>
+  </section>
+  <section class="page-panel" id="page-vratham" role="tabpanel">
+    <div class="section"><h2>விரத நியதிகள்</h2><p>இந்தப் பகுதியில் விரத நியதிகள் மற்றும் வழிகாட்டுதல்களைச் சேர்க்கலாம்.</p></div>
+  </section>
+  <section class="page-panel section info-page" id="page-sharanam" role="tabpanel">
+    <h2>ஸ்லோகங்கள்</h2><p>இந்தப் பகுதியில் சரண கோஷம் மற்றும் கவசம் தொடர்பான உள்ளடக்கங்களைச் சேர்க்கலாம்.</p>
+  </section>
+  <section class="page-panel" id="page-songs" role="tabpanel"> 
   <div class="toolbar">
     <input id="search" type="search" placeholder="Search songs..." aria-label="Search songs">
     <button id="refreshBtn" type="button">Refresh songs ↻</button>
@@ -100,6 +127,16 @@ input[type=search]{min-height:46px;width:100%;min-width:0}
       </div>
     </article>
   </section>
+  </section>
+  <section class="page-panel section info-page" id="page-vratham" role="tabpanel">
+    <h2>விரத நியதிகள்</h2><p>இந்தப் பகுதியில் விரத நியதிகள் மற்றும் வழிகாட்டுதல்களைச் சேர்க்கலாம்.</p>
+  </section>
+  <section class="page-panel section info-page" id="page-poojai" role="tabpanel">
+    <h2>பூசை விபரங்கள்</h2><p>இந்தப் பகுதியில் பூசை முறைகள் மற்றும் தொடர்புடைய விபரங்களைச் சேர்க்கலாம்.</p>
+  </section>
+  <section class="page-panel section info-page" id="page-other" role="tabpanel">
+    <h2>ஏனையவை</h2><p>பிற தகவல்கள், அறிவிப்புகள் மற்றும் பயனுள்ள குறிப்புகளை இங்கு சேர்க்கலாம்.</p>
+  </section>
 </main>
 <footer>Bajan Song Collection</footer>
 <script>
@@ -108,9 +145,10 @@ const REPO = "Hanojithan/bajan-book";
 const BRANCH = "main";
 const SONGS_DIR = "songs/";
 const CACHE_TTL = 5 * 60 * 1000;
-const knownCategories = ["ஐயப்பன்","அம்மன்","சிவன்","குரு","பிள்ளையார்","முருகன்","விஷ்ணு","ஆஞ்சநேயர்"];
-const iconByCategory = {"ஐயப்பன்":"","அம்மன்":"🪔","சிவன்":"🔱","குரு":"🙏","பிள்ளையார்":"🐘","முருகன்":"","விஷ்ணு":"🪷","ஆஞ்சநேயர்":"🚩"};
-let categories = [...knownCategories], selected = "ஐயப்பன்", songs = [];
+const knownCategories = ["பிள்ளையார்","அம்மன்","சிவன்","குரு","முருகன்","விஷ்ணு","ஆஞ்சநேயர்","ஐயப்பன்","கருப்பண்ண சுவாமி"];
+const iconByCategory = {"ஐயப்பன்":"🐅","அம்மன்":"🪔","சிவன்":"🔱","குரு":"🙏","பிள்ளையார்":"🐘","முருகன்":"🦚","விஷ்ணு":"🪷","ஆஞ்சநேயர்":"🚩","கருப்பண்ண சுவாமி":"🗡️"};
+let categories = [...knownCategories], selected = "பிள்ளையார்", songs = [];
+let activePage = "history";
 const $ = id => document.getElementById(id);
 const status = message => { $("syncStatus").textContent = message; };
 const cleanName = name => name.replace(/\.txt$/i,"").replace(/[_-]+/g," ").trim() || "Untitled song";
@@ -157,10 +195,21 @@ async function downloadSongs(files){
   }));
   return result.filter(Boolean);
 }
+function showPage(page){
+  activePage=page;
+  document.querySelectorAll(".main-tab").forEach(button=>{
+    const active=button.dataset.page===page;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-selected",String(active));
+    button.tabIndex=active?0:-1;
+  });
+  document.querySelectorAll(".page-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="page-"+page));
+}
+document.querySelectorAll(".main-tab").forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
 function renderCategories(){
   $("categories").innerHTML=categories.map(c=>{
     const count=songs.filter(s=>s.category===c).length;
-    return `<button class="category ${c===selected?"active":""}" data-category="${escapeHtml(c)}"><span class="name">${iconByCategory[c]||"🎵"}　${escapeHtml(c)}</span><small>${count} songs</small></button>`;
+    return `<button class="category ${c===selected?"active":""}" data-category="${escapeHtml(c)}"><span class="name">${iconByCategory[c] ? iconByCategory[c]+"　" : ""}${escapeHtml(c)}</span><small>${count} songs</small></button>`;
   }).join("");
   document.querySelectorAll(".category").forEach(b=>b.addEventListener("click",()=>{selected=b.dataset.category;render();}));
 }
@@ -183,8 +232,8 @@ async function loadCached(){
     const cached=await cacheGet("song-data");
     if(cached && Array.isArray(cached.songs) && cached.songs.length){
       songs=cached.songs;
-      categories=[...new Set([...knownCategories,...songs.map(s=>s.category)])];
-      if(!categories.includes(selected))selected=categories[0];
+      categories=[...knownCategories,...[...new Set(songs.map(s=>s.category).filter(c=>!knownCategories.includes(c)))].sort((a,b)=>a.localeCompare(b,"ta"))];
+      if(!categories.includes(selected))selected=knownCategories[0];
       render();
       return cached;
     }
@@ -197,7 +246,7 @@ async function syncSongs(force=false){
     if(!force){
       const cached=await cacheGet("song-data").catch(()=>null);
       if(cached && Date.now()-cached.savedAt<CACHE_TTL && Array.isArray(cached.songs)){
-        songs=cached.songs;categories=[...new Set([...knownCategories,...songs.map(s=>s.category)])];render();
+        songs=cached.songs;categories=[...knownCategories,...[...new Set(songs.map(s=>s.category).filter(c=>!knownCategories.includes(c)))].sort((a,b)=>a.localeCompare(b,"ta"))];render();
         status(`Songs are up to date · ${songs.length} songs`);
         return;
       }
@@ -207,8 +256,8 @@ async function syncSongs(force=false){
     const latest=await downloadSongs(files);
     if(!latest.length) throw new Error("No .txt song files were found in the songs/ folder.");
     songs=latest;
-    categories=[...new Set([...knownCategories,...songs.map(s=>s.category)])];
-    if(!categories.includes(selected))selected=categories[0];
+    categories=[...knownCategories,...[...new Set(songs.map(s=>s.category).filter(c=>!knownCategories.includes(c)))].sort((a,b)=>a.localeCompare(b,"ta"))];
+    if(!categories.includes(selected))selected=knownCategories[0];
     render();
     await cachePut("song-data",{savedAt:Date.now(),songs}).catch(error=>console.warn("Could not save song cache:",error));
     status(`Successfully refreshed ${songs.length} songs from GitHub · Cached for 5 minutes`);
