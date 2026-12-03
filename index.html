@@ -109,7 +109,7 @@ const BRANCH = "main";
 const SONGS_DIR = "songs/";
 const CACHE_TTL = 5 * 60 * 1000;
 const knownCategories = ["ஐயப்பன்","அம்மன்","சிவன்","குரு","பிள்ளையார்","முருகன்","விஷ்ணு","ஆஞ்சநேயர்"];
-const iconByCategory = {"ஐயப்பன்","அம்மன்":"🪔","சிவன்":"🔱","குரு":"🙏","பிள்ளையார்":"🐘","முருகன்","விஷ்ணு":"🪷","ஆஞ்சநேயர்":"🚩"};
+const iconByCategory = {"ஐயப்பன்":"ஓம்","அம்மன்":"🪔","சிவன்":"🔱","குரு":"🙏","பிள்ளையார்":"🐘","முருகன்":"வேல்","விஷ்ணு":"🪷","ஆஞ்சநேயர்":"🚩"};
 let categories = [...knownCategories], selected = "ஐயப்பன்", songs = [];
 const $ = id => document.getElementById(id);
 const status = message => { $("syncStatus").textContent = message; };
